@@ -5,6 +5,7 @@ window.DwelXScene=function(canvas,opt){
 const gl=canvas.getContext('webgl2',{antialias:false,alpha:true,powerPreference:'high-performance'});
 if(!gl)return null;
 const portraitMQ=matchMedia('(max-aspect-ratio:3/4)'),stillMQ=matchMedia('(prefers-reduced-motion:reduce)');
+const MAXPX=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600?2e6:3840*2160; // phones: sharp enough for the screen, light on the battery
 const CAM=[{f:1.42,sh:.10,h:.60,ar:16/9,tw:.17},{f:1.5,sh:.215,h:.715,ar:.5,tw:.1}];
 
 const NOISE=`
@@ -208,13 +209,13 @@ function target(W,H){const s=Math.min(4,gl.getParameter(gl.MAX_SAMPLES)),ms=gl.c
  gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,W,H);for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
  return{ms,fb,t,W,H,free(){gl.deleteFramebuffer(ms);gl.deleteFramebuffer(fb);gl.deleteRenderbuffer(rb);gl.deleteRenderbuffer(db);gl.deleteTexture(t)}}}
-function size(){const r=canvas.getBoundingClientRect(),dpr=devicePixelRatio||1;let W=canvas.offsetWidth*dpr,H=canvas.offsetHeight*dpr;const k=Math.min(1,Math.sqrt(3840*2160/(W*H||1)))*scale;W=Math.max(2,Math.round(W*k));H=Math.max(2,Math.round(H*k));
+function size(){const r=canvas.getBoundingClientRect(),dpr=devicePixelRatio||1;let W=canvas.offsetWidth*dpr,H=canvas.offsetHeight*dpr;const k=Math.min(1,Math.sqrt(MAXPX/(W*H||1)))*scale;W=Math.max(2,Math.round(W*k));H=Math.max(2,Math.round(H*k));
  if(W===w&&H===hgt)return;w=canvas.width=W;hgt=canvas.height=H;tgt.forEach(t=>t.free());tgt=[target(W,H),target(W>>1,H>>1)];cleared=false}
 let cleared=false;
 const aloft=T=>{if(opt.flock!=='few')return true;const a=(T+24-4.5)%24,b=(T+24-15.5)%24;return a<11||b<11}
-async function pick(){const id=++ready;side=portraitMQ.matches?1:0;const p=side?'-portrait':'',b=(opt.base||'img/')+['dawn','sunrise','night'][opt.mood];
+async function pick(){const id=++ready,next=portraitMQ.matches?1:0,p=next?'-portrait':'',b=(opt.base||'img/')+['dawn','sunrise','night'][opt.mood];
  try{const [lit,unlit,mask]=await Promise.all([load(b+p+'.jpg',true),load(b+'-unlit'+p+'.jpg'),load((opt.base||'img/')+'mask'+p+'.png')]);
-  if(id!==ready||dead)return;Object.values(S).forEach(t=>gl.deleteTexture(t));S={lit,unlit,mask};build();if(!bird){birds();airs()}
+  if(id!==ready||dead)return;Object.values(S).forEach(t=>gl.deleteTexture(t));S={lit,unlit,mask};side=next;build();if(!bird){birds();airs()}
   if(!start)start=performance.now();cancelAnimationFrame(raf);last=0;raf=requestAnimationFrame(frame);canvas.classList.add('on')}
  catch(e){console.warn('DwelX scene: showing the still picture instead.',e.message);opt.onfail&&opt.onfail()}}
 const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*x*(x*(x*6-15)+10)};
@@ -229,7 +230,7 @@ function frame(now){
  const c=CAM[side],va=w/hgt;
  // cover-fit, plus a slow camera breath
  const zoom=1.035-.02*ease(T/9)+(still?0:.006*Math.sin(T*.11)),cw=(va>c.ar?1:va/c.ar)/zoom,ch=(va>c.ar?c.ar/va:1)/zoom;
- const crop=[(1-cw)/2+(still?0:.0035*Math.sin(T*.083)),(1-ch)*(side?.62:va>c.ar?.42:.5)+(still?0:.0022*Math.sin(T*.127)),cw,ch];
+ const crop=[(side?(1-cw)/2:Math.max((1-cw)/2,.935-cw))+(still?0:.0035*Math.sin(T*.083)),(1-ch)*(side?.62:va>c.ar?.42:.5)+(still?0:.0022*Math.sin(T*.127)),cw,ch];
  crop[0]=Math.min(Math.max(crop[0],0),1-cw);crop[1]=Math.min(Math.max(crop[1],0),1-ch);
  gl.useProgram(bird.p);gl.bindVertexArray(vao);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
  const B=bird.u;gl.uniform1f(B.t,T);gl.uniform1f(B.f,c.f);gl.uniform1f(B.sh,c.sh);gl.uniform1f(B.ar,c.ar);gl.uniform4f(B.crop,...crop);gl.uniform1i(B.mood,opt.mood);gl.uniform1f(B.vis,still?1:ease((T-1)/3));
