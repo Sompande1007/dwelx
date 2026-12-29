@@ -6,7 +6,7 @@ const gl=canvas.getContext('webgl2',{antialias:false,alpha:true,powerPreference:
 if(!gl)return null;
 const portraitMQ=matchMedia('(max-aspect-ratio:3/4)'),stillMQ=matchMedia('(prefers-reduced-motion:reduce)');
 const MAXPX=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600?2e6:3840*2160; // phones: sharp enough for the screen, light on the battery
-const CAM=[{f:1.42,sh:.10,h:.60,ar:16/9,tw:.17},{f:1.5,sh:.215,h:.715,ar:.5,tw:.1}];
+const CAM=[{f:1.42,sh:.10,h:.60,ar:16/9,tw:.17},{f:1.2,sh:.15,h:.65,ar:.5,tw:.1}];
 
 const NOISE=`
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -117,7 +117,7 @@ few:`const float SZ=.92;
    return vec3(mix(-45.,-15.,tall)+k*mix(11.4,6.4,tall)-s.y*mix(3.1,2.3,tall)-s.w*1.4+sin(t*.9+s.w*6.)*.25,
     11.2+k*mix(.52,.42,tall)+(s.y-1.)*1.25*(s.z-.2)+sin(t*1.25+s.w*6.3)*.28,z);}
   float k=mod(t+T-15.5,T);float z=84.+s.z*8.;
-  return vec3(mix(64.,24.,tall)-k*mix(12.2,7.,tall)+s.y*3.6+s.w,21.+k*mix(1.35,.5,tall)+s.y*.9+sin(t*1.1+s.w*6.3)*.3,z);}
+  return vec3(mix(64.,24.,tall)-k*mix(12.2,7.,tall)+s.y*3.6+s.w,mix(21.,17.4,tall)+k*mix(1.35,.4,tall)+s.y*.9+sin(t*1.1+s.w*6.3)*.3,z);}
  float beat(float t,vec4 s){return t*(16.5+s.z*2.4)+s.w*6.3;}
  // bursts of quick beats, then a short glide
  float amp(float t,vec4 s){return .09+.47*smoothstep(-.55,.10,sin(t*1.9+s.w*6.3+s.y*1.7));}`,
@@ -214,7 +214,7 @@ function size(){const r=canvas.getBoundingClientRect(),dpr=devicePixelRatio||1;l
 let cleared=false;
 const aloft=T=>{if(opt.flock!=='few')return true;const a=(T+24-4.5)%24,b=(T+24-15.5)%24;return a<11||b<11}
 async function pick(){const id=++ready,next=portraitMQ.matches?1:0,p=next?'-portrait':'',b=(opt.base||'img/')+['dawn','sunrise','night'][opt.mood];
- try{const [lit,unlit,mask]=await Promise.all([load(b+p+'.jpg',true),load(b+'-unlit'+p+'.jpg'),load((opt.base||'img/')+'mask'+p+'.png')]);
+ try{const [lit,unlit,mask]=await Promise.all([load(b+p+'.jpg?v=3',true),load(b+'-unlit'+p+'.jpg?v=3'),load((opt.base||'img/')+'mask'+p+'.png?v=3')]);
   if(id!==ready||dead)return;Object.values(S).forEach(t=>gl.deleteTexture(t));S={lit,unlit,mask};side=next;build();if(!bird){birds();airs()}
   if(!start)start=performance.now();cancelAnimationFrame(raf);last=0;raf=requestAnimationFrame(frame);canvas.classList.add('on')}
  catch(e){console.warn('DwelX scene: showing the still picture instead.',e.message);opt.onfail&&opt.onfail()}}
